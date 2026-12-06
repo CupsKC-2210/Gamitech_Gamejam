@@ -36,29 +36,31 @@ namespace Gamitech.Player
             // 0 Armor: Paling ringan & lincah
             new ArmorWeightProfile { moveSpeed = 9.0f, jumpForce = 15.0f, gravityScale = 2.6f, acceleration = 75f },
             // 1 Armor: Ringan
-            new ArmorWeightProfile { moveSpeed = 7.6f, jumpForce = 13.5f, gravityScale = 3.0f, acceleration = 60f },
+            new ArmorWeightProfile { moveSpeed = 7.4f, jumpForce = 13.2f, gravityScale = 3.0f, acceleration = 60f },
             // 2 Armor: Sedang
-            new ArmorWeightProfile { moveSpeed = 6.2f, jumpForce = 12.0f, gravityScale = 3.4f, acceleration = 48f },
+            new ArmorWeightProfile { moveSpeed = 5.6f, jumpForce = 10.9f, gravityScale = 3.6f, acceleration = 46f },
             // 3 Armor: Berat
-            new ArmorWeightProfile { moveSpeed = 4.9f, jumpForce = 10.6f, gravityScale = 3.9f, acceleration = 36f },
+            new ArmorWeightProfile { moveSpeed = 4.7f, jumpForce = 10.0f, gravityScale = 4.1f, acceleration = 35f },
             // 4 Armor: Paling berat & lambat
-            new ArmorWeightProfile { moveSpeed = 3.8f, jumpForce = 9.4f,  gravityScale = 4.5f, acceleration = 26f },
+            new ArmorWeightProfile { moveSpeed = 3.8f, jumpForce = 9.2f,  gravityScale = 4.6f, acceleration = 26f },
         };
 
         [Header("Ground Check")]
         [SerializeField] private Transform groundCheckPoint;
         [SerializeField] private Vector2 groundCheckSize = new Vector2(0.7f, 0.15f);
         [SerializeField] private LayerMask groundLayer;
+        [SerializeField] private LayerMask obstacleLayer;
 
         [Header("Platformer Feel")]
         [SerializeField] private float coyoteTime = 0.1f;
         [SerializeField] private float jumpBufferTime = 0.1f;
         [SerializeField] private float jumpCutMultiplier = 0.5f;
-        [SerializeField] private float knockbackLockDuration = 0.22f;
+        [SerializeField] private float knockbackLockDuration = 0.12f;
 
         private Rigidbody2D rb;
         private Collider2D bodyCollider;
         private SpriteRenderer spriteRenderer;
+        private PlayerArmor playerArmor;
 
         private InputAction moveAction;
         private InputAction jumpAction;
@@ -79,8 +81,20 @@ namespace Gamitech.Player
             rb = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<Collider2D>();
             spriteRenderer = GetComponent<SpriteRenderer>();
+            playerArmor = GetComponent<PlayerArmor>();
 
             rb.freezeRotation = true;
+
+            // Mencegah player menempel di sisi tembok vertikal (tanpa membuat lantai licin seperti es
+            // karena kecepatan horizontal dikontrol langsung oleh MoveTowards di FixedUpdate)
+            if (bodyCollider != null && bodyCollider.sharedMaterial == null)
+            {
+                bodyCollider.sharedMaterial = new PhysicsMaterial2D("PlayerZeroFriction")
+                {
+                    friction = 0f,
+                    bounciness = 0f
+                };
+            }
 
             if (groundLayer == 0)
             {
@@ -88,6 +102,15 @@ namespace Gamitech.Player
                 if (defaultGround != 0)
                 {
                     groundLayer = defaultGround;
+                }
+            }
+
+            if (obstacleLayer == 0)
+            {
+                int defaultObstacle = LayerMask.GetMask("Obstacle");
+                if (defaultObstacle != 0)
+                {
+                    obstacleLayer = defaultObstacle;
                 }
             }
 
@@ -126,9 +149,11 @@ namespace Gamitech.Player
 
         private void FixedUpdate()
         {
+            // Tetap izinkan pemain melompat saat hurt/knockback agar tidak terjebak di obstacle
             if (knockbackTimer > 0f)
             {
                 knockbackTimer -= Time.fixedDeltaTime;
+                TryExecuteJump();
                 return;
             }
 
@@ -166,6 +191,7 @@ namespace Gamitech.Player
             }
 
             knockbackTimer = knockbackLockDuration;
+            coyoteCounter = coyoteTime;
             rb.linearVelocity = new Vector2(dirX * forceX, forceY);
         }
 
@@ -179,13 +205,14 @@ namespace Gamitech.Player
         }
 
         /// <summary>
-        /// Menghentikan kecepatan pemain saat respawn.
+        /// Menghentikan kecepatan pemain saat mati atau respawn.
         /// </summary>
         public void ResetMovement()
         {
             knockbackTimer = 0f;
             jumpBufferCounter = 0f;
             coyoteCounter = 0f;
+            moveInputX = 0f;
             rb.linearVelocity = Vector2.zero;
         }
 
@@ -263,7 +290,7 @@ namespace Gamitech.Player
             }
 
             // Variable jump height ala Super Mario: lepas tombol lompat lebih cepat = lompat lebih pendek
-            if (jumpReleasedThisFrame && rb.linearVelocity.y > 0f)
+            if (jumpReleasedThisFrame && rb.linearVelocity.y > 0f && knockbackTimer <= 0f)
             {
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, rb.linearVelocity.y * jumpCutMultiplier);
             }
@@ -272,7 +299,15 @@ namespace Gamitech.Player
         private void UpdateGroundCheck()
         {
             Vector2 checkCenter = GetGroundCheckPosition();
-            isGrounded = Physics2D.OverlapBox(checkCenter, groundCheckSize, 0f, groundLayer) != null;
+            LayerMask activeCheckMask = groundLayer;
+
+            // Selama i-frames setelah kena obstacle, izinkan melompat dari atas obstacle agar tidak terjebak
+            if (playerArmor != null && playerArmor.IsInvulnerable)
+            {
+                activeCheckMask |= obstacleLayer;
+            }
+
+            isGrounded = Physics2D.OverlapBox(checkCenter, groundCheckSize, 0f, activeCheckMask) != null;
 
             if (isGrounded && rb.linearVelocity.y <= 0.1f)
             {
@@ -308,6 +343,7 @@ namespace Gamitech.Player
         {
             if (jumpBufferCounter > 0f && coyoteCounter > 0f)
             {
+                knockbackTimer = 0f;
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, activeProfile.jumpForce);
                 jumpBufferCounter = 0f;
                 coyoteCounter = 0f;
