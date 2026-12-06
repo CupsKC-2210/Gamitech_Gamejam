@@ -1,3 +1,4 @@
+using System.Collections;
 using Gamitech.Player;
 using UnityEngine;
 
@@ -33,12 +34,21 @@ namespace Gamitech.Enemy
         [Tooltip("Panjang sensor ke bawah dari kaki enemy untuk mendeteksi tanah.")]
         [SerializeField, Min(0.05f)] private float jarakDeteksiJurang = 0.35f;
 
-        [Header("Injakan")]
+        [Header("Visual & Injakan")]
+        [SerializeField] private bool spriteAsliHadapKanan = true;
         [Tooltip("Kecepatan vertikal player setelah menginjak kepala enemy.")]
         [SerializeField, Min(0f)] private float pantulan = 7f;
+        [Tooltip("Durasi animasi kematian sebelum musuh menghilang.")]
+        [SerializeField, Min(0f)] private float deathAnimDelay = 0.34f;
+
+        private static readonly int IsWalkingHash = Animator.StringToHash("IsWalking");
+        private static readonly int DieHash = Animator.StringToHash("Die");
 
         private Rigidbody2D body;
         private BoxCollider2D bodyCollider;
+        private SpriteRenderer spriteRenderer;
+        private Animator animator;
+
         private Vector2 origin;
         private bool movingRight;
         private float waitRemaining;
@@ -47,14 +57,27 @@ namespace Gamitech.Enemy
 
         private void Respawn()
         {
-            stompingPlayer.onPlayerDied.RemoveListener(Respawn);
-            stompingPlayer = null;
+            StopAllCoroutines();
+            if (stompingPlayer != null)
+            {
+                stompingPlayer.onPlayerDied.RemoveListener(Respawn);
+                stompingPlayer = null;
+            }
             transform.position = new Vector3(origin.x, origin.y, transform.position.z);
             movingRight = mulaiKeKanan;
             waitRemaining = 0f;
             defeated = false;
             body.simulated = true;
+            if (bodyCollider != null) bodyCollider.enabled = true;
+            UpdateVisualFlip();
             gameObject.SetActive(true);
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.ResetTrigger(DieHash);
+                animator.SetBool(IsWalkingHash, false);
+                animator.Rebind();
+                animator.Update(0f);
+            }
         }
 
         private void OnDestroy()
@@ -67,8 +90,12 @@ namespace Gamitech.Enemy
         {
             body = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<BoxCollider2D>();
+            spriteRenderer = GetComponent<SpriteRenderer>();
+            animator = GetComponent<Animator>();
+
             origin = body.position;
             movingRight = mulaiKeKanan;
+            UpdateVisualFlip();
 
             if (groundLayer == 0)
             {
@@ -85,17 +112,19 @@ namespace Gamitech.Enemy
 
         private void FixedUpdate()
         {
+            if (defeated) return;
+
             if (waitRemaining > 0f)
             {
                 waitRemaining -= Time.fixedDeltaTime;
+                SetWalkingAnimator(false);
                 return;
             }
 
             float dir = movingRight ? 1f : -1f;
             if ((deteksiTembok && HasWallAhead(dir)) || (deteksiJurang && IsAtPlatformEdge(dir)))
             {
-                movingRight = !movingRight;
-                waitRemaining = jedaBalik;
+                TurnAround();
                 return;
             }
 
@@ -103,11 +132,33 @@ namespace Gamitech.Enemy
             float targetX = movingRight ? origin.x + jarakKanan : origin.x - jarakKiri;
             position.x = Mathf.MoveTowards(position.x, targetX, kecepatan * Time.fixedDeltaTime);
             body.MovePosition(position);
+            SetWalkingAnimator(true);
 
             if (Mathf.Approximately(position.x, targetX))
             {
-                movingRight = !movingRight;
-                waitRemaining = jedaBalik;
+                TurnAround();
+            }
+        }
+
+        private void TurnAround()
+        {
+            movingRight = !movingRight;
+            waitRemaining = jedaBalik;
+            SetWalkingAnimator(false);
+            UpdateVisualFlip();
+        }
+
+        private void UpdateVisualFlip()
+        {
+            if (spriteRenderer == null) return;
+            spriteRenderer.flipX = spriteAsliHadapKanan ? !movingRight : movingRight;
+        }
+
+        private void SetWalkingAnimator(bool walking)
+        {
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.SetBool(IsWalkingHash, walking);
             }
         }
 
@@ -128,7 +179,6 @@ namespace Gamitech.Enemy
 
             Bounds b = bodyCollider.bounds;
 
-            // Pastikan enemy memang sedang berdiri di atas platform (bukan sengaja ditaruh melayang di udara)
             bool hasGroundUnderCenter = Physics2D.Raycast(b.center, Vector2.down, b.extents.y + jarakDeteksiJurang, groundLayer).collider != null;
             if (!hasGroundUnderCenter) return false;
 
@@ -149,26 +199,79 @@ namespace Gamitech.Enemy
             HandlePlayerContact(collision);
         }
 
+        private void OnTriggerEnter2D(Collider2D other)
+        {
+            HandlePlayerTrigger(other);
+        }
+
+        private void OnTriggerStay2D(Collider2D other)
+        {
+            HandlePlayerTrigger(other);
+        }
+
+        private void HandlePlayerTrigger(Collider2D other)
+        {
+            if (defeated || other == null || !other.CompareTag("Player")) return;
+
+            PlayerArmor armor = other.GetComponentInParent<PlayerArmor>();
+            if (armor == null || armor.IsDead) return;
+
+            Rigidbody2D playerRb = other.attachedRigidbody;
+            if (playerRb != null && bodyCollider != null && playerRb.linearVelocity.y < -0.1f)
+            {
+                Collider2D playerBodyCol = armor.GetComponent<Collider2D>();
+                if (playerBodyCol != null && playerBodyCol.bounds.min.y >= bodyCollider.bounds.max.y - 0.12f)
+                {
+                    return;
+                }
+            }
+
+            armor.TakeDamage(body.position, 1);
+        }
+
         private void HandlePlayerContact(Collision2D collision)
         {
             if (defeated || collision.rigidbody == null ||
                 !collision.rigidbody.TryGetComponent<PlayerArmor>(out var armor)) return;
 
-            // Dari sisi enemy, normal kontak mengarah ke bawah saat kaki mendarat di kepala.
+            if (armor.IsDead) return;
+
             for (int i = 0; i < collision.contactCount; i++)
             {
                 if (collision.GetContact(i).normal.y > -0.7f) continue;
 
                 defeated = true;
                 body.simulated = false;
-                armor.GetComponent<PlayerMovement>().Bounce(pantulan);
+                if (bodyCollider != null) bodyCollider.enabled = false;
+
+                if (armor.TryGetComponent<PlayerMovement>(out var movement))
+                {
+                    movement.Bounce(pantulan);
+                }
+
                 stompingPlayer = armor;
                 stompingPlayer.onPlayerDied.AddListener(Respawn);
-                gameObject.SetActive(false);
+
+                if (animator != null && animator.runtimeAnimatorController != null && deathAnimDelay > 0f)
+                {
+                    SetWalkingAnimator(false);
+                    animator.SetTrigger(DieHash);
+                    StartCoroutine(DisableAfterDeathAnim());
+                }
+                else
+                {
+                    gameObject.SetActive(false);
+                }
                 return;
             }
 
             armor.TakeDamage(body.position, 1);
+        }
+
+        private IEnumerator DisableAfterDeathAnim()
+        {
+            yield return new WaitForSeconds(deathAnimDelay);
+            gameObject.SetActive(false);
         }
 
         private void OnDrawGizmosSelected()

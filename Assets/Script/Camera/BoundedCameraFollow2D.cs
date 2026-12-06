@@ -23,11 +23,15 @@ namespace Gamitech.CameraSystem
 
         [Header("Batas Map Bawah & Atas (Opsional)")]
         [SerializeField] private bool useVerticalBounds = true;
-        [SerializeField] private float mapMinY = -5.5f;
+        [SerializeField] private float mapMinY = -14.5f;
         [SerializeField] private float mapMaxY = 18f;
 
         private Camera cam;
         private Vector3 velocity;
+
+        public bool UseHorizontalBounds => useHorizontalBounds;
+        public float MapMinX => mapMinX;
+        public float MapMaxX => mapMaxX;
 
         private void Awake()
         {
