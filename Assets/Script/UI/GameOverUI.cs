@@ -23,6 +23,10 @@ namespace Gamitech.UI
         [Header("Animasi Pop-In")]
         [SerializeField] private float popDuration = 0.22f;
 
+        [Header("Audio SFX")]
+        [SerializeField] private AudioClip gameOverSfx;
+        [SerializeField, Range(0f, 1f)] private float gameOverSfxVolume = 0.85f;
+
         private Coroutine popCoroutine;
 
         private void Awake()
@@ -77,6 +81,8 @@ namespace Gamitech.UI
             {
                 gameOverPanel.SetActive(true);
             }
+
+            AudioChannelVolume.PlaySfx2D(gameOverSfx, gameOverSfxVolume);
 
             if (cardTransform != null && gameObject.activeInHierarchy)
             {

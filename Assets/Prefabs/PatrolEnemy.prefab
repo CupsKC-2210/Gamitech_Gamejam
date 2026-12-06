@@ -198,3 +198,6 @@ MonoBehaviour:
   spriteAsliHadapKanan: 1
   pantulan: 7
   deathAnimDelay: 0.34
+  stompSfx: {fileID: 8300000, guid: 507d1dae8543b2e4fa3b1e1cdb397755, type: 3}
+  stoneBreakSfx: {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50004, type: 3}
+  sfxVolume: 0.85

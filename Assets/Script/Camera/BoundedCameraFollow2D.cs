@@ -26,6 +26,12 @@ namespace Gamitech.CameraSystem
         [SerializeField] private float mapMinY = -14.5f;
         [SerializeField] private float mapMaxY = 18f;
 
+        [Header("Auto Sesuai Batas Ground")]
+        [SerializeField] private bool autoBoundsFromGround = false;
+        [SerializeField] private Collider2D groundBoundsCollider;
+        [SerializeField] private float pitFallExtraMinY = 5.5f;
+        [SerializeField] private float topExtraMaxY = 6f;
+
         private Camera cam;
         private Vector3 velocity;
 
@@ -36,12 +42,19 @@ namespace Gamitech.CameraSystem
         private void Awake()
         {
             cam = GetComponent<Camera>();
+            SyncBoundsFromGround();
         }
 
         private void Start()
         {
+            SyncBoundsFromGround();
             FindTargetIfMissing();
             SnapToTarget();
+        }
+
+        private void OnValidate()
+        {
+            SyncBoundsFromGround();
         }
 
         private void LateUpdate()
@@ -108,8 +121,33 @@ namespace Gamitech.CameraSystem
             return new Vector3(targetX, targetY, transform.position.z);
         }
 
+        public void SyncBoundsFromGround()
+        {
+            if (!autoBoundsFromGround) return;
+
+            if (groundBoundsCollider == null)
+            {
+                GameObject groundObj = GameObject.Find("Ground");
+                if (groundObj != null)
+                {
+                    groundBoundsCollider = groundObj.GetComponent<Collider2D>();
+                }
+            }
+
+            if (groundBoundsCollider == null) return;
+
+            Bounds b = groundBoundsCollider.bounds;
+            if (b.size.x <= 0.01f || b.size.y <= 0.01f) return;
+
+            mapMinX = b.min.x;
+            mapMaxX = b.max.x;
+            mapMinY = b.min.y - Mathf.Max(0f, pitFallExtraMinY);
+            mapMaxY = b.max.y + Mathf.Max(0f, topExtraMaxY);
+        }
+
         private void OnDrawGizmosSelected()
         {
+            SyncBoundsFromGround();
             if (!useHorizontalBounds && !useVerticalBounds) return;
 
             Gizmos.color = new Color(0.15f, 0.7f, 1f, 0.9f);

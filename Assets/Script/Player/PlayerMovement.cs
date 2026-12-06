@@ -54,6 +54,10 @@ namespace Gamitech.Player
         [SerializeField] private float jumpCutMultiplier = 0.5f;
         [SerializeField] private float knockbackLockDuration = 0.12f;
 
+        [Header("Audio SFX")]
+        [SerializeField] private AudioClip jumpSfx;
+        [SerializeField, Range(0f, 1f)] private float jumpSfxVolume = 0.85f;
+
         [Header("Batas Map Kiri & Kanan")]
         [SerializeField] private bool clampHorizontalBounds = true;
         [SerializeField] private bool syncBoundsFromCamera = true;
@@ -75,6 +79,7 @@ namespace Gamitech.Player
         private bool ownsCreatedActions;
 
         private ArmorWeightProfile activeProfile;
+        private int currentArmorLevel = 4;
         private float moveInputX;
         private float coyoteCounter;
         private float jumpBufferCounter;
@@ -182,6 +187,7 @@ namespace Gamitech.Player
             if (weightProfiles == null || weightProfiles.Length == 0) return;
 
             int index = Mathf.Clamp(currentArmor, 0, weightProfiles.Length - 1);
+            currentArmorLevel = index;
             activeProfile = weightProfiles[index];
 
             if (rb != null)
@@ -361,6 +367,9 @@ namespace Gamitech.Player
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, activeProfile.jumpForce);
                 jumpBufferCounter = 0f;
                 coyoteCounter = 0f;
+
+                float jumpPitch = Mathf.Lerp(1.12f, 0.88f, currentArmorLevel / 4f);
+                AudioChannelVolume.PlaySfx2D(jumpSfx, jumpSfxVolume, jumpPitch);
             }
         }
 

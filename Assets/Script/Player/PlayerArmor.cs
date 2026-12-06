@@ -51,6 +51,11 @@ namespace Gamitech.Player
         [SerializeField] private Color deathParticleColor = new Color(1f, 0.9f, 0.85f, 1f);
         [SerializeField] private float deathToGameOverDelay = 0.85f;
 
+        [Header("Audio SFX")]
+        [SerializeField] private AudioClip hurtWithArmorSfx;
+        [SerializeField] private AudioClip hurtNoArmorSfx;
+        [SerializeField, Range(0f, 1f)] private float hurtSfxVolume = 0.9f;
+
         [Header("Events")]
         public UnityEvent<int, int> onArmorChanged;
         public UnityEvent onPlayerDied;
@@ -140,16 +145,18 @@ namespace Gamitech.Player
         /// <summary>
         /// Dipanggil oleh Obstacle atau Enemy ketika player terkena serangan/jebakan.
         /// </summary>
-        public void TakeDamage(Vector2 hitSourcePosition, int damage = 1, float knockbackX = -1f, float knockbackY = -1f)
+        public bool TakeDamage(Vector2 hitSourcePosition, int damage = 1, float knockbackX = -1f, float knockbackY = -1f)
         {
-            if (isDead || isInvulnerable || damage <= 0) return;
+            if (isDead || isInvulnerable || damage <= 0) return false;
 
             // Jika armor sudah 0, sentuhan berikutnya langsung mematikan player (1-hit mati -> Game Over)
             if (currentArmor <= 0)
             {
                 Die(DeathCause.Damage);
-                return;
+                return true;
             }
+
+            AudioChannelVolume.PlaySfx2D(hurtWithArmorSfx, hurtSfxVolume);
 
             int nextArmor = Mathf.Max(0, currentArmor - damage);
             SetArmor(nextArmor);
@@ -164,6 +171,7 @@ namespace Gamitech.Player
             }
 
             StartInvulnerabilityFeedback();
+            return true;
         }
 
         /// <summary>
@@ -192,6 +200,7 @@ namespace Gamitech.Player
             if (isDead) return;
             isDead = true;
 
+            AudioChannelVolume.PlaySfx2D(hurtNoArmorSfx, hurtSfxVolume);
             StopHurtFeedback();
 
             bool hasDeathAnimator = animator != null && animator.runtimeAnimatorController != null;
