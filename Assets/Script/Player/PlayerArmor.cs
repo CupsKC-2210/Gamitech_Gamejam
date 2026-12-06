@@ -202,6 +202,8 @@ namespace Gamitech.Player
             fxObj.transform.position = transform.position;
 
             ParticleSystem ps = fxObj.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
             ParticleSystem.MainModule main = ps.main;
             main.loop = false;
             main.playOnAwake = false;
