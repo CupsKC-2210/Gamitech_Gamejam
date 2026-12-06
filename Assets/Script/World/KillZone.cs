@@ -3,10 +3,6 @@ using Gamitech.Player;
 
 namespace Gamitech.World
 {
-    /// <summary>
-    /// Batas jurang. Pasang pada object dengan BoxCollider2D (Is Trigger = true)
-    /// di bawah area jurang; saat player jatuh menyentuhnya, player menghilang -> partikel -> Game Over.
-    /// </summary>
     [RequireComponent(typeof(Collider2D))]
     public class KillZone : MonoBehaviour
     {

@@ -195,4 +195,6 @@ MonoBehaviour:
     m_Bits: 8
   offsetDepanJurang: 0.06
   jarakDeteksiJurang: 0.35
+  spriteAsliHadapKanan: 1
   pantulan: 7
+  deathAnimDelay: 0.34

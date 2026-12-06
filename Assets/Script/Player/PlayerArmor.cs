@@ -25,6 +25,10 @@ namespace Gamitech.Player
         [SerializeField] private float defaultKnockbackY = 6.5f;
 
         [Header("Hurt Visual Feedback")]
+        [SerializeField] private bool showCircularHurtShield = true;
+        [SerializeField] private Color hurtShieldColor = new Color(0.45f, 0.88f, 1f, 0.85f);
+        [SerializeField] private float hurtShieldRadiusScale = 1.0f;
+        [SerializeField] private bool blinkRedOnHurt = false;
         [SerializeField] private Color hurtColor = new Color(1f, 0.25f, 0.25f, 1f);
         [SerializeField] private float blinkInterval = 0.08f;
 
@@ -37,6 +41,9 @@ namespace Gamitech.Player
 
         [Tooltip("Sprite saat tidak punya armor (0). Kosongkan jika belum pakai asset karakter.")]
         [SerializeField] private Sprite unarmoredSprite;
+
+        [Tooltip("Trigger hurtbox selebar perisai (aktif selama armor > 0 agar perisai mendeteksi enemy tanpa nyangkut di tanah).")]
+        [SerializeField] private Collider2D shieldHurtboxCollider;
 
         [Header("Death & Game Over")]
         [Tooltip("ParticleSystem saat player mati. Jika kosong, otomatis membuat partikel butiran bawaan Unity.")]
@@ -51,8 +58,13 @@ namespace Gamitech.Player
         public event Action<int, int> ArmorUpdated;
         public event Action<DeathCause> PlayerDiedWithCause;
 
+        private static readonly int HasShieldHash = Animator.StringToHash("HasShield");
+        private static readonly int HurtHash = Animator.StringToHash("Hurt");
+        private static readonly int DieHash = Animator.StringToHash("Die");
+
         private PlayerMovement playerMovement;
         private SpriteRenderer spriteRenderer;
+        private Animator animator;
         private Rigidbody2D rb;
         private Collider2D bodyCollider;
         private Color originalColor = Color.white;
@@ -61,6 +73,9 @@ namespace Gamitech.Player
         private bool isInvulnerable;
         private bool isDead;
         private Coroutine hurtBlinkCoroutine;
+        private SpriteRenderer hurtShieldRenderer;
+        private Texture2D generatedShieldTex;
+        private Sprite generatedShieldSprite;
 
         public int CurrentArmor => currentArmor;
         public int MaxArmor => maxArmor;
@@ -71,12 +86,49 @@ namespace Gamitech.Player
         {
             playerMovement = GetComponent<PlayerMovement>();
             spriteRenderer = GetComponent<SpriteRenderer>();
+            animator = GetComponent<Animator>();
             rb = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<Collider2D>();
+            if (shieldHurtboxCollider == null)
+            {
+                Transform shieldChild = transform.Find("ShieldHurtbox");
+                if (shieldChild != null)
+                {
+                    shieldHurtboxCollider = shieldChild.GetComponent<Collider2D>();
+                }
+            }
+
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.SetBool(HasShieldHash, currentArmor > 0);
+            }
+
+            if (shieldHurtboxCollider != null)
+            {
+                shieldHurtboxCollider.enabled = !isDead && currentArmor > 0;
+            }
 
             if (spriteRenderer != null)
             {
                 originalColor = spriteRenderer.color;
+            }
+
+            if (showCircularHurtShield)
+            {
+                EnsureHurtShieldVisual();
+                SetHurtShieldVisible(false);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (generatedShieldSprite != null)
+            {
+                Destroy(generatedShieldSprite);
+            }
+            if (generatedShieldTex != null)
+            {
+                Destroy(generatedShieldTex);
             }
         }
 
@@ -106,6 +158,11 @@ namespace Gamitech.Player
             float appliedForceY = knockbackY >= 0f ? knockbackY : defaultKnockbackY;
             playerMovement.ApplyKnockback(hitSourcePosition, appliedForceX, appliedForceY);
 
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.SetTrigger(HurtHash);
+            }
+
             StartInvulnerabilityFeedback();
         }
 
@@ -130,20 +187,62 @@ namespace Gamitech.Player
             Die(DeathCause.Damage);
         }
 
-        /// <summary>
-        /// Mematikan player dengan penyebab spesifik (menghilang + partikel butiran -> Game Over).
-        /// </summary>
         public void Die(DeathCause cause)
         {
             if (isDead) return;
             isDead = true;
 
             StopHurtFeedback();
-            HidePlayerAndFreeze();
-            PlayDeathParticles();
+
+            bool hasDeathAnimator = animator != null && animator.runtimeAnimatorController != null;
+            if (cause == DeathCause.Pitfall || !hasDeathAnimator)
+            {
+                HidePlayerAndFreeze();
+                PlayDeathParticles();
+            }
+            else
+            {
+                PlayGroundDeathAnimation();
+            }
 
             onPlayerDied?.Invoke();
             StartCoroutine(NotifyGameOverAfterDelay(cause));
+        }
+
+        private void PlayGroundDeathAnimation()
+        {
+            if (playerMovement != null)
+            {
+                playerMovement.ResetMovement();
+                playerMovement.enabled = false;
+            }
+
+            if (rb != null)
+            {
+                rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            }
+
+            if (armorShieldVisuals != null)
+            {
+                for (int i = 0; i < armorShieldVisuals.Length; i++)
+                {
+                    if (armorShieldVisuals[i] != null)
+                    {
+                        armorShieldVisuals[i].SetActive(false);
+                    }
+                }
+            }
+
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.SetBool(HasShieldHash, false);
+                animator.SetTrigger(DieHash);
+            }
+
+            if (shieldHurtboxCollider != null)
+            {
+                shieldHurtboxCollider.enabled = false;
+            }
         }
 
         private void HidePlayerAndFreeze()
@@ -163,6 +262,16 @@ namespace Gamitech.Player
             if (bodyCollider != null)
             {
                 bodyCollider.enabled = false;
+            }
+
+            if (shieldHurtboxCollider != null)
+            {
+                shieldHurtboxCollider.enabled = false;
+            }
+
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.SetBool(HasShieldHash, currentArmor > 0);
             }
 
             if (spriteRenderer != null)
@@ -264,6 +373,13 @@ namespace Gamitech.Player
             }
 
             isInvulnerable = false;
+            SetHurtShieldVisible(false);
+
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.SetBool(HasShieldHash, currentArmor > 0);
+            }
+
             if (spriteRenderer != null)
             {
                 spriteRenderer.color = originalColor;
@@ -276,16 +392,40 @@ namespace Gamitech.Player
             float elapsed = 0f;
             bool showHurtTint = true;
 
+            if (showCircularHurtShield)
+            {
+                EnsureHurtShieldVisual();
+                SetHurtShieldVisible(true);
+            }
+
             while (elapsed < invulnerabilityDuration)
             {
-                if (spriteRenderer != null)
+                if (animator != null && animator.runtimeAnimatorController != null)
+                {
+                    animator.SetBool(HasShieldHash, currentArmor > 0);
+                }
+
+                if (blinkRedOnHurt && spriteRenderer != null)
                 {
                     spriteRenderer.color = showHurtTint ? hurtColor : originalColor;
                 }
+                else if (spriteRenderer != null)
+                {
+                    spriteRenderer.color = originalColor;
+                }
+
+                UpdateHurtShieldPulse(elapsed, showHurtTint);
 
                 showHurtTint = !showHurtTint;
                 yield return new WaitForSeconds(blinkInterval);
                 elapsed += blinkInterval;
+            }
+
+            SetHurtShieldVisible(false);
+
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.SetBool(HasShieldHash, currentArmor > 0);
             }
 
             if (spriteRenderer != null)
@@ -295,6 +435,107 @@ namespace Gamitech.Player
 
             isInvulnerable = false;
             hurtBlinkCoroutine = null;
+        }
+
+        private void EnsureHurtShieldVisual()
+        {
+            if (hurtShieldRenderer != null) return;
+
+            Transform existing = transform.Find("InvulnShieldCircle");
+            GameObject shieldObj = existing != null ? existing.gameObject : new GameObject("InvulnShieldCircle");
+            if (existing == null)
+            {
+                shieldObj.transform.SetParent(transform, false);
+                shieldObj.transform.localPosition = Vector3.zero;
+            }
+
+            hurtShieldRenderer = shieldObj.GetComponent<SpriteRenderer>();
+            if (hurtShieldRenderer == null)
+            {
+                hurtShieldRenderer = shieldObj.AddComponent<SpriteRenderer>();
+            }
+
+            if (generatedShieldSprite == null)
+            {
+                generatedShieldSprite = CreateCircularShieldSprite();
+            }
+
+            hurtShieldRenderer.sprite = generatedShieldSprite;
+            hurtShieldRenderer.color = hurtShieldColor;
+            if (spriteRenderer != null)
+            {
+                hurtShieldRenderer.sortingLayerID = spriteRenderer.sortingLayerID;
+                hurtShieldRenderer.sortingOrder = spriteRenderer.sortingOrder + 2;
+            }
+
+            shieldObj.transform.localScale = Vector3.one * hurtShieldRadiusScale;
+        }
+
+        private void SetHurtShieldVisible(bool visible)
+        {
+            if (hurtShieldRenderer != null)
+            {
+                hurtShieldRenderer.gameObject.SetActive(visible);
+            }
+        }
+
+        private void UpdateHurtShieldPulse(float elapsed, bool blinkPhase)
+        {
+            if (hurtShieldRenderer == null || !showCircularHurtShield) return;
+
+            bool nearExpire = elapsed >= invulnerabilityDuration - 0.35f;
+            float pulseScale = hurtShieldRadiusScale * (1f + Mathf.Sin(elapsed * 12f) * 0.04f);
+            hurtShieldRenderer.transform.localScale = Vector3.one * pulseScale;
+
+            Color c = hurtShieldColor;
+            if (nearExpire && !blinkPhase)
+            {
+                c.a *= 0.35f;
+            }
+            hurtShieldRenderer.color = c;
+        }
+
+        private Sprite CreateCircularShieldSprite()
+        {
+            const int size = 48;
+            generatedShieldTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            Color[] pixels = new Color[size * size];
+            float center = (size - 1) * 0.5f;
+            float outerRadius = 21.5f;
+            float innerRadius = 18.5f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                    if (dist <= outerRadius && dist >= innerRadius)
+                    {
+                        pixels[y * size + x] = Color.white;
+                    }
+                    else if (dist < innerRadius)
+                    {
+                        pixels[y * size + x] = new Color(1f, 1f, 1f, 0.22f);
+                    }
+                    else
+                    {
+                        pixels[y * size + x] = Color.clear;
+                    }
+                }
+            }
+
+            generatedShieldTex.SetPixels(pixels);
+            generatedShieldTex.Apply();
+
+            return Sprite.Create(generatedShieldTex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 32f);
         }
 
         private void RefreshArmorVisuals()
@@ -308,6 +549,16 @@ namespace Gamitech.Player
                         armorShieldVisuals[i].SetActive(!isDead && i < currentArmor);
                     }
                 }
+            }
+
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.SetBool(HasShieldHash, currentArmor > 0);
+            }
+
+            if (shieldHurtboxCollider != null)
+            {
+                shieldHurtboxCollider.enabled = !isDead && currentArmor > 0;
             }
 
             if (spriteRenderer != null)

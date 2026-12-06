@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Gamitech.CameraSystem;
 
 namespace Gamitech.Player
 {
@@ -53,10 +54,21 @@ namespace Gamitech.Player
         [SerializeField] private float jumpCutMultiplier = 0.5f;
         [SerializeField] private float knockbackLockDuration = 0.12f;
 
+        [Header("Batas Map Kiri & Kanan")]
+        [SerializeField] private bool clampHorizontalBounds = true;
+        [SerializeField] private bool syncBoundsFromCamera = true;
+        [SerializeField] private float minBoundX = -9f;
+        [SerializeField] private float maxBoundX = 133f;
+
+        private static readonly int SpeedHash = Animator.StringToHash("Speed");
+        private static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
+
         private Rigidbody2D rb;
         private Collider2D bodyCollider;
         private SpriteRenderer spriteRenderer;
+        private Animator animator;
         private PlayerArmor playerArmor;
+        private BoundedCameraFollow2D cameraFollow;
 
         private InputAction moveAction;
         private InputAction jumpAction;
@@ -77,6 +89,7 @@ namespace Gamitech.Player
             rb = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<Collider2D>();
             spriteRenderer = GetComponent<SpriteRenderer>();
+            animator = GetComponent<Animator>();
             playerArmor = GetComponent<PlayerArmor>();
 
             rb.freezeRotation = true;
@@ -111,6 +124,7 @@ namespace Gamitech.Player
             }
 
             SetupInputActions();
+            cameraFollow = FindFirstObjectByType<BoundedCameraFollow2D>();
             ApplyArmorWeight(weightProfiles.Length - 1);
         }
 
@@ -141,6 +155,7 @@ namespace Gamitech.Player
             UpdateGroundCheck();
             UpdateJumpTimers();
             HandleFlip();
+            UpdateAnimatorParameters();
         }
 
         private void FixedUpdate()
@@ -150,11 +165,13 @@ namespace Gamitech.Player
             {
                 knockbackTimer -= Time.fixedDeltaTime;
                 TryExecuteJump();
+                ClampHorizontalToMapBounds();
                 return;
             }
 
             ApplyHorizontalMovement();
             TryExecuteJump();
+            ClampHorizontalToMapBounds();
         }
 
         /// <summary>
@@ -295,6 +312,7 @@ namespace Gamitech.Player
         private void UpdateGroundCheck()
         {
             Vector2 checkCenter = GetGroundCheckPosition();
+            Vector2 checkSize = GetEffectiveGroundCheckSize();
             LayerMask activeCheckMask = groundLayer;
 
             // Selama i-frames setelah kena obstacle, izinkan melompat dari atas obstacle agar tidak terjebak
@@ -303,7 +321,7 @@ namespace Gamitech.Player
                 activeCheckMask |= obstacleLayer;
             }
 
-            isGrounded = Physics2D.OverlapBox(checkCenter, groundCheckSize, 0f, activeCheckMask) != null;
+            isGrounded = Physics2D.OverlapBox(checkCenter, checkSize, 0f, activeCheckMask) != null;
 
             if (isGrounded && rb.linearVelocity.y <= 0.1f)
             {
@@ -357,6 +375,14 @@ namespace Gamitech.Player
             }
         }
 
+        private void UpdateAnimatorParameters()
+        {
+            if (animator == null || animator.runtimeAnimatorController == null) return;
+
+            animator.SetFloat(SpeedHash, Mathf.Abs(rb.linearVelocity.x));
+            animator.SetBool(IsGroundedHash, isGrounded);
+        }
+
         private Vector2 GetGroundCheckPosition()
         {
             if (groundCheckPoint != null)
@@ -367,16 +393,75 @@ namespace Gamitech.Player
             if (bodyCollider != null)
             {
                 Bounds bounds = bodyCollider.bounds;
-                return new Vector2(bounds.center.x, bounds.min.y - 0.03f);
+                return new Vector2(bounds.center.x, bounds.min.y - 0.025f);
             }
 
             return (Vector2)transform.position + Vector2.down * 0.5f;
         }
 
+        private Vector2 GetEffectiveGroundCheckSize()
+        {
+            if (groundCheckPoint == null && bodyCollider != null)
+            {
+                float width = Mathf.Max(0.1f, bodyCollider.bounds.size.x - 0.01f);
+                return new Vector2(width, 0.06f);
+            }
+
+            return groundCheckSize;
+        }
+
+        private void ClampHorizontalToMapBounds()
+        {
+            if (!clampHorizontalBounds) return;
+
+            if (syncBoundsFromCamera)
+            {
+                if (cameraFollow == null)
+                {
+                    cameraFollow = FindFirstObjectByType<BoundedCameraFollow2D>();
+                }
+
+                if (cameraFollow != null)
+                {
+                    if (!cameraFollow.UseHorizontalBounds) return;
+                    minBoundX = cameraFollow.MapMinX;
+                    maxBoundX = cameraFollow.MapMaxX;
+                }
+            }
+
+            float halfWidth = bodyCollider != null ? bodyCollider.bounds.extents.x : 0.3f;
+            float allowedMinX = minBoundX + halfWidth;
+            float allowedMaxX = maxBoundX - halfWidth;
+            if (allowedMinX > allowedMaxX) return;
+
+            Vector2 pos = rb.position;
+            if (pos.x < allowedMinX)
+            {
+                rb.position = new Vector2(allowedMinX, pos.y);
+                if (rb.linearVelocity.x < 0f)
+                {
+                    rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                }
+            }
+            else if (pos.x > allowedMaxX)
+            {
+                rb.position = new Vector2(allowedMaxX, pos.y);
+                if (rb.linearVelocity.x > 0f)
+                {
+                    rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                }
+            }
+        }
+
         private void OnDrawGizmosSelected()
         {
+            if (bodyCollider == null)
+            {
+                bodyCollider = GetComponent<Collider2D>();
+            }
+
             Gizmos.color = isGrounded ? Color.green : Color.yellow;
-            Gizmos.DrawWireCube(GetGroundCheckPosition(), groundCheckSize);
+            Gizmos.DrawWireCube(GetGroundCheckPosition(), GetEffectiveGroundCheckSize());
         }
     }
 }
