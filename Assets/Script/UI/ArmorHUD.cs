@@ -12,7 +12,7 @@ namespace Gamitech.UI
 
         [Header("Tampilan Ikon Perisai (Isi 4 Image UI, Opsional)")]
         [SerializeField] private Image[] shieldIcons;
-        [SerializeField] private Color activeIconColor = new Color(0.2f, 0.85f, 1f, 1f);
+        [SerializeField] private Color activeIconColor = Color.white;
         [SerializeField] private Color brokenIconColor = new Color(0.25f, 0.25f, 0.25f, 0.35f);
 
         [Header("Tampilan Teks (Opsional)")]
