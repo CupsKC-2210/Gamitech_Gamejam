@@ -17,11 +17,28 @@ namespace Gamitech.Enemy
         [Tooltip("Lama berhenti di tiap ujung, dalam detik.")]
         [SerializeField, Min(0f)] private float jedaBalik = 0.25f;
 
+        [Header("Deteksi Tembok")]
+        [SerializeField] private bool deteksiTembok = true;
+        [Tooltip("Layer tembok yang membuat enemy putar balik (default: Ground + Obstacle).")]
+        [SerializeField] private LayerMask wallLayer;
+        [Tooltip("Jarak sensor di depan sisi badan enemy untuk mendeteksi tembok.")]
+        [SerializeField, Min(0.01f)] private float jarakDeteksiTembok = 0.08f;
+
+        [Header("Deteksi Lubang / Batas Platform")]
+        [SerializeField] private bool deteksiJurang = true;
+        [Tooltip("Layer tanah pijakan enemy (default: Ground).")]
+        [SerializeField] private LayerMask groundLayer;
+        [Tooltip("Jarak offset di depan sisi badan untuk mengecek apakah di bawah masih ada tanah.")]
+        [SerializeField, Min(0.01f)] private float offsetDepanJurang = 0.06f;
+        [Tooltip("Panjang sensor ke bawah dari kaki enemy untuk mendeteksi tanah.")]
+        [SerializeField, Min(0.05f)] private float jarakDeteksiJurang = 0.35f;
+
         [Header("Injakan")]
         [Tooltip("Kecepatan vertikal player setelah menginjak kepala enemy.")]
         [SerializeField, Min(0f)] private float pantulan = 7f;
 
         private Rigidbody2D body;
+        private BoxCollider2D bodyCollider;
         private Vector2 origin;
         private bool movingRight;
         private float waitRemaining;
@@ -49,8 +66,21 @@ namespace Gamitech.Enemy
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>();
+            bodyCollider = GetComponent<BoxCollider2D>();
             origin = body.position;
             movingRight = mulaiKeKanan;
+
+            if (groundLayer == 0)
+            {
+                int ground = LayerMask.GetMask("Ground");
+                if (ground != 0) groundLayer = ground;
+            }
+
+            if (wallLayer == 0)
+            {
+                int mask = LayerMask.GetMask("Ground", "Obstacle");
+                if (mask != 0) wallLayer = mask;
+            }
         }
 
         private void FixedUpdate()
@@ -61,16 +91,52 @@ namespace Gamitech.Enemy
                 return;
             }
 
+            float dir = movingRight ? 1f : -1f;
+            if ((deteksiTembok && HasWallAhead(dir)) || (deteksiJurang && IsAtPlatformEdge(dir)))
+            {
+                movingRight = !movingRight;
+                waitRemaining = jedaBalik;
+                return;
+            }
+
             Vector2 position = body.position;
             float targetX = movingRight ? origin.x + jarakKanan : origin.x - jarakKiri;
             position.x = Mathf.MoveTowards(position.x, targetX, kecepatan * Time.fixedDeltaTime);
             body.MovePosition(position);
 
-            if (position.x == targetX)
+            if (Mathf.Approximately(position.x, targetX))
             {
                 movingRight = !movingRight;
                 waitRemaining = jedaBalik;
             }
+        }
+
+        private bool HasWallAhead(float dir)
+        {
+            if (bodyCollider == null) return false;
+
+            Bounds b = bodyCollider.bounds;
+            Vector2 rayOrigin = new Vector2(b.center.x, b.center.y);
+            float rayDistance = b.extents.x + jarakDeteksiTembok;
+            RaycastHit2D hit = Physics2D.Raycast(rayOrigin, Vector2.right * dir, rayDistance, wallLayer);
+            return hit.collider != null;
+        }
+
+        private bool IsAtPlatformEdge(float dir)
+        {
+            if (bodyCollider == null) return false;
+
+            Bounds b = bodyCollider.bounds;
+
+            // Pastikan enemy memang sedang berdiri di atas platform (bukan sengaja ditaruh melayang di udara)
+            bool hasGroundUnderCenter = Physics2D.Raycast(b.center, Vector2.down, b.extents.y + jarakDeteksiJurang, groundLayer).collider != null;
+            if (!hasGroundUnderCenter) return false;
+
+            float checkX = dir > 0f ? b.max.x + offsetDepanJurang : b.min.x - offsetDepanJurang;
+            Vector2 frontFootOrigin = new Vector2(checkX, b.min.y + 0.08f);
+            bool hasGroundAhead = Physics2D.CircleCast(frontFootOrigin, 0.05f, Vector2.down, jarakDeteksiJurang, groundLayer).collider != null;
+
+            return !hasGroundAhead;
         }
 
         private void OnCollisionEnter2D(Collision2D collision)
@@ -114,6 +180,27 @@ namespace Gamitech.Enemy
             Gizmos.DrawLine(left, right);
             Gizmos.DrawWireSphere(left, 0.1f);
             Gizmos.DrawWireSphere(right, 0.1f);
+
+            if (bodyCollider == null) bodyCollider = GetComponent<BoxCollider2D>();
+            if (bodyCollider == null) return;
+
+            Bounds b = bodyCollider.bounds;
+            float dir = Application.isPlaying ? (movingRight ? 1f : -1f) : (mulaiKeKanan ? 1f : -1f);
+
+            if (deteksiTembok)
+            {
+                float rayDistance = b.extents.x + jarakDeteksiTembok;
+                Gizmos.color = Color.red;
+                Gizmos.DrawLine(b.center, b.center + Vector3.right * (dir * rayDistance));
+            }
+
+            if (deteksiJurang)
+            {
+                float checkX = dir > 0f ? b.max.x + offsetDepanJurang : b.min.x - offsetDepanJurang;
+                Vector3 frontFootOrigin = new Vector3(checkX, b.min.y + 0.08f, 0f);
+                Gizmos.color = Color.yellow;
+                Gizmos.DrawLine(frontFootOrigin, frontFootOrigin + Vector3.down * jarakDeteksiJurang);
+            }
         }
     }
 }

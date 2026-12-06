@@ -5,10 +5,6 @@ using UnityEngine.Events;
 
 namespace Gamitech.Player
 {
-    /// <summary>
-    /// Mengatur sistem Armor (4 -> 0), i-frames, knockback, feedback hurt kelap-kelip merah,
-    /// visual perisai di karakter, serta kematian (menghilang + partikel butiran -> Game Over).
-    /// </summary>
     [RequireComponent(typeof(PlayerMovement))]
     public class PlayerArmor : MonoBehaviour
     {

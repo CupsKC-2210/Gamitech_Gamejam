@@ -18,11 +18,6 @@ namespace Gamitech.Player
         [Tooltip("Percepatan gerak di darat (lebih kecil = terasa lebih berat/lamban).")]
         public float acceleration;
     }
-
-    /// <summary>
-    /// Mengatur pergerakan platformer 2D pemain yang bobot dan kelincahannya
-    /// berubah dinamis mengikuti jumlah armor (0 = paling lincah, 4 = paling berat).
-    /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     [RequireComponent(typeof(Collider2D))]
     public class PlayerMovement : MonoBehaviour
@@ -31,7 +26,8 @@ namespace Gamitech.Player
         [SerializeField] private InputActionAsset inputActions;
 
         [Header("Profil Bobot per Level Armor (Index 0 = Tanpa Armor, 4 = Full Armor)")]
-        [SerializeField] private ArmorWeightProfile[] weightProfiles = new ArmorWeightProfile[]
+        [SerializeField]
+        private ArmorWeightProfile[] weightProfiles = new ArmorWeightProfile[]
         {
             // 0 Armor: Paling ringan & lincah
             new ArmorWeightProfile { moveSpeed = 9.0f, jumpForce = 15.0f, gravityScale = 2.6f, acceleration = 75f },

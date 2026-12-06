@@ -6,10 +6,6 @@ using Gamitech.Player;
 
 namespace Gamitech.UI
 {
-    /// <summary>
-    /// Mengatur tampilan UI Game Over serta method publik RestartGame dan BackToMainMenu
-    /// yang dihubungkan langsung lewat Button OnClick() di Inspector.
-    /// </summary>
     public class GameOverUI : MonoBehaviour
     {
         [Header("Referensi Player")]

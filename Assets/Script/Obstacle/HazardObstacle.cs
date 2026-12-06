@@ -3,10 +3,6 @@ using Gamitech.Player;
 
 namespace Gamitech.Obstacle
 {
-    /// <summary>
-    /// Dipasang pada Obstacle 1 (Duri) dan Obstacle 2 (Api/Lava).
-    /// Mendukung Collider biasa maupun TilemapCollider2D (Trigger maupun Solid Collision).
-    /// </summary>
     [RequireComponent(typeof(Collider2D))]
     public class HazardObstacle : MonoBehaviour
     {
