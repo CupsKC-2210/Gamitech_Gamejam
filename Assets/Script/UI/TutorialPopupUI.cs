@@ -25,7 +25,7 @@ namespace Gamitech.UI
         [SerializeField] private TMP_Text slideTitleText;
         [SerializeField] private TMP_Text slideDescriptionText;
         [SerializeField] private TMP_Text pageCounterText;
-        [SerializeField] private bool hideTextWhenImageAssigned = true;
+        [SerializeField] private bool hideTextWhenImageAssigned = false;
 
         [Header("Navigasi & Indikator Titik")]
         [SerializeField] private Button previousButton;
@@ -45,28 +45,28 @@ namespace Gamitech.UI
         {
             new TutorialSlide
             {
-                title = "CONTROLS",
-                description = "Move left/right with A / D or Arrow Keys.\nJump with Space or W."
+                title = "KONTROL DASAR",
+                description = "Gerak kiri/kanan pakai A / D atau Panah.\nLompat pakai Spasi, W, atau Panah Atas (tahan untuk lompat lebih tinggi)."
             },
             new TutorialSlide
             {
-                title = "HEAVY ARMOR (4 / 4)",
-                description = "You start with 4 Armor.\nHeavy armor protects you, but slows movement and jumps."
+                title = "ARMOR PENUH (4 / 4)",
+                description = "Kamu mulai dengan 4 perisai pelindung.\nSemakin banyak perisai, tubuh makin berat sehingga lari pelan dan lompatan pendek."
             },
             new TutorialSlide
             {
                 title = "LOSE TO WIN",
-                description = "Take hits from traps or enemies to shed armor.\nLess armor = faster speed & higher jumps!"
+                description = "Sentuh duri atau jebakan dengan sengaja untuk melepas perisai.\nMakin sedikit perisai = makin ringan, cepat, dan lompat lebih tinggi!"
             },
             new TutorialSlide
             {
-                title = "STOMP ENEMIES",
-                description = "Jump on top of an enemy's head to defeat it safely.\nAvoid touching enemies from the side!"
+                title = "MUSUH PATROLI",
+                description = "Lompat tepat di atas kepala musuh untuk menginjak & menghancurkannya.\nJangan sentuh sisi badan musuh kalau tidak ingin kehilangan perisai!"
             },
             new TutorialSlide
             {
-                title = "ZERO ARMOR DANGER",
-                description = "At 0 Armor you reach max agility,\nbut 1 hit or falling into a pit is GAME OVER!"
+                title = "BAHAYA 0 PERISAI",
+                description = "Saat perisai habis (0/4), kelincahanmu maksimal —\ntetapi 1 hit lagi atau jatuh ke jurang langsung GAME OVER!"
             }
         };
 

@@ -41,6 +41,11 @@ namespace Gamitech.Enemy
         [Tooltip("Durasi animasi kematian sebelum musuh menghilang.")]
         [SerializeField, Min(0f)] private float deathAnimDelay = 0.34f;
 
+        [Header("Audio SFX")]
+        [SerializeField] private AudioClip stompSfx;
+        [SerializeField] private AudioClip stoneBreakSfx;
+        [SerializeField, Range(0f, 1f)] private float sfxVolume = 0.85f;
+
         private static readonly int IsWalkingHash = Animator.StringToHash("IsWalking");
         private static readonly int DieHash = Animator.StringToHash("Die");
 
@@ -248,6 +253,9 @@ namespace Gamitech.Enemy
                 {
                     movement.Bounce(pantulan);
                 }
+
+                AudioChannelVolume.PlaySfx2D(stompSfx, sfxVolume);
+                AudioChannelVolume.PlaySfx2D(stoneBreakSfx, sfxVolume * 0.8f);
 
                 stompingPlayer = armor;
                 stompingPlayer.onPlayerDied.AddListener(Respawn);
