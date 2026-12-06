@@ -30,8 +30,8 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 2, y: 2, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_LocalScale: {x: 2.5, y: 2.5, z: 1.25}
+  m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -159,8 +159,8 @@ BoxCollider2D:
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
-    oldSize: {x: 1, y: 1}
-    newSize: {x: 1, y: 1}
+    oldSize: {x: 0.42, y: 0.42}
+    newSize: {x: 0.42, y: 0.42}
     adaptiveTilingThreshold: 0.5
     drawMode: 0
     adaptiveTiling: 0
@@ -177,11 +177,22 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3e08caa61f5347d2a9924a65726e2c87, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   kecepatan: 1.5
-  jarakKiri: 2
-  jarakKanan: 2
+  jarakKiri: 5
+  jarakKanan: 5
   mulaiKeKanan: 1
   jedaBalik: 0.25
+  deteksiTembok: 1
+  wallLayer:
+    serializedVersion: 2
+    m_Bits: 72
+  jarakDeteksiTembok: 0.08
+  deteksiJurang: 1
+  groundLayer:
+    serializedVersion: 2
+    m_Bits: 8
+  offsetDepanJurang: 0.06
+  jarakDeteksiJurang: 0.35
   pantulan: 7

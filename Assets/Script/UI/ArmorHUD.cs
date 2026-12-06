@@ -5,10 +5,6 @@ using Gamitech.Player;
 
 namespace Gamitech.UI
 {
-    /// <summary>
-    /// Menampilkan sisa Armor di UI pojok kanan atas (ikon perisai, angka, dan status bobot).
-    /// Jika slot UI belum diisi di Inspector, otomatis membuat HUD bawaan saat Play.
-    /// </summary>
     public class ArmorHUD : MonoBehaviour
     {
         [Header("Referensi Player")]
