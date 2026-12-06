@@ -14,11 +14,6 @@ namespace Gamitech.UI
         [TextArea(2, 4)]
         public string description;
     }
-
-    /// <summary>
-    /// Menampilkan popup tutorial saat game dimulai sambil mem-pause game.
-    /// Mendukung panah kiri/kanan (Button OnClick), indikator titik, dan tombol selesai/skip.
-    /// </summary>
     public class TutorialPopupUI : MonoBehaviour
     {
         [Header("Referensi Player & Panel")]
@@ -45,7 +40,8 @@ namespace Gamitech.UI
         [SerializeField] private bool showOnlyOncePerSession = false;
 
         [Header("Isi 5 Slide Tutorial (Masukkan Sprite Tutorial jika sudah ada)")]
-        [SerializeField] private TutorialSlide[] slides = new TutorialSlide[]
+        [SerializeField]
+        private TutorialSlide[] slides = new TutorialSlide[]
         {
             new TutorialSlide
             {
