@@ -14,7 +14,7 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Scenes/AbiScene.unity
     guid: 8c9cfa26abfee488c85f1582747f6a02
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/YusufScene.unity
     guid: 685ec2c3acb217d49b91cefb7630c3bf
   m_configObjects:
